@@ -1,0 +1,19 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+
+# Local secrets
+.env
+
+# OS/editor temp files
+~$*
+.DS_Store
+Thumbs.db
+
+# Optional local outputs
+*.log
