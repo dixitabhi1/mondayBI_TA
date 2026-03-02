@@ -15,6 +15,7 @@ from app.tools.analytics import (
     delay_analysis
 )
 from app.config import DEALS_BOARD_ID, WORK_ORDERS_BOARD_ID
+from app.trace import TraceCollector
 
 DOMAIN_TERMS = {
     "pipeline", "deal", "deals", "sector", "revenue", "work", "order", "orders",
@@ -244,23 +245,23 @@ def process_query(
     work_orders_board_id: Optional[str] = None,
 ) -> Dict:
 
-    trace = []
+    trace = TraceCollector()
     resolved_deals_board_id = deals_board_id or DEALS_BOARD_ID
     resolved_work_orders_board_id = work_orders_board_id or WORK_ORDERS_BOARD_ID
     if not resolved_deals_board_id or not resolved_work_orders_board_id:
         raise ValueError("Board IDs are not configured. Set DEALS_BOARD_ID and WORK_ORDERS_BOARD_ID.")
 
-    trace.append(f"Fetching Deals board {resolved_deals_board_id} from monday.com (live API call)")
+    trace.add(f"Fetching Deals board {resolved_deals_board_id} from monday.com (live API call)")
     raw_deals = fetch_board_items(resolved_deals_board_id)
 
-    trace.append(f"Fetching Work Orders board {resolved_work_orders_board_id} from monday.com (live API call)")
+    trace.add(f"Fetching Work Orders board {resolved_work_orders_board_id} from monday.com (live API call)")
     raw_work_orders = fetch_board_items(resolved_work_orders_board_id)
 
-    trace.append("Cleaning and normalizing data")
+    trace.add("Cleaning and normalizing data")
     deals = clean_deals_data(raw_deals)
     work_orders = clean_work_orders_data(raw_work_orders)
 
-    trace.append("Computing cross-board business metrics")
+    trace.add("Computing cross-board business metrics")
     metrics = {
         "pipeline": total_pipeline_value(deals),
         "revenue_by_sector": revenue_by_sector(deals),
@@ -276,15 +277,15 @@ def process_query(
     rag_corpus = _build_rag_corpus(metrics)
     retrieved_context = _retrieve_context(user_query, rag_corpus, top_k=2)
     if retrieved_context:
-        trace.append(
+        trace.add(
             "Retrieved context chunks: "
             + ", ".join(chunk["title"] for chunk in retrieved_context)
         )
     else:
-        trace.append("Retrieved context chunks: none")
+        trace.add("Retrieved context chunks: none")
 
-    trace.append(f"Classified query intent: {intent}")
-    trace.append("Generating executive summary")
+    trace.add(f"Classified query intent: {intent}")
+    trace.add("Generating executive summary")
     insight = generate_executive_summary(user_query, metrics, retrieved_context)
     forecast = _build_forecast(deals)
     sector_risk = metrics.get("sector_risk") or {}
@@ -318,5 +319,5 @@ def process_query(
             "work_orders_board_id": str(resolved_work_orders_board_id),
         },
         "response": insight,
-        "trace": trace
+        "trace": trace.as_list()
     }
